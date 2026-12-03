@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credits and licences: SVG Hub</title><link rel="stylesheet" href="assets/style.css"></head>
+<body><div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div><script>try{var t=localStorage.getItem("hub-theme");document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}catch(e){document.documentElement.dataset.theme="dark"}</script><main class="wrap credits" style="padding-top:36px;padding-bottom:60px">
+<p><a href="index.html">&larr; Back to SVG Hub</a></p>
+<h1 style="font-size:36px">Credits and licences</h1>
+<p class="lead">SVG Hub collects icons from the open-source projects below. Each project keeps its own licence. Click a licence to read the full terms, and keep the credit when the licence asks for it (CC BY 4.0, SIL OFL, Apache-2.0). Brand and company logos are intentionally not included.</p>
+<table id="t"><thead><tr><th>Icon set</th><th>Licence</th><th class="num">Icons</th></tr></thead><tbody></tbody></table>
+<p class="lead" style="margin-top:18px">All icons are provided as is, with no warranty. If you are the owner of a set and want a correction, please open an issue on the project's repository.</p>
+</main>
+<script>window.HUB={};</script><script src="data/index.js"></script>
+<script>
+const tb=document.querySelector('#t tbody');
+HUB.index.packs.forEach(p=>{const tr=document.createElement('tr');
+ const a=document.createElement('td'); if(p.url){const l=document.createElement('a');l.href=p.url;l.textContent=p.name;l.rel='noopener';a.appendChild(l)}else a.textContent=p.name;
+ const b=document.createElement('td'); if(p.licUrl){const l=document.createElement('a');l.href=p.licUrl;l.textContent=p.lic;l.rel='noopener';b.appendChild(l)}else b.textContent=p.lic;
+ const c=document.createElement('td');c.className='num';c.textContent=p.count.toLocaleString();
+ tr.append(a,b,c);tb.appendChild(tr)});
+</script></body></html>
