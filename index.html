@@ -7,7 +7,7 @@
 <meta name="description" content="Search over 30,000 free SVG icons in outline, filled, duotone and more. Pick any colour, then download the SVG or PNG, or copy the code.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='7' fill='%230B1220'/%3E%3Cpath d='M12 5l2.2 4.6 5 .7-3.6 3.5.9 5L12 16.4 7.5 18.8l.9-5L4.8 10.3l5-.7L12 5Z' fill='none' stroke='%23E2E8F0' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script>try{var t=localStorage.getItem("hub-theme");document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}catch(e){document.documentElement.dataset.theme="dark"}</script>
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="style-v2.css">
 </head>
 <body>
 <div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><div id="bubbles"></div></div>
@@ -107,10 +107,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script>window.addEventListener("error",function(e){var l=document.getElementById("lead");if(l)l.textContent="Script error: "+e.message+" ("+String(e.filename||"").split("/").pop()+":"+e.lineno+")"});</script>
 <script>window.HUB={data:{},reg:function(id,d){this.data[id]=d;}};</script>
 <script src="assets/zip.js"></script>
 <script src="data/index.js"></script>
-<script src="assets/app.js"></script>
+<script src="app-v2.js"></script>
 <noscript><p class="wrap">This site needs JavaScript to show the icons.</p></noscript>
 </body>
 </html>
