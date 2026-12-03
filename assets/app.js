@@ -232,7 +232,7 @@ function applyGlobalColor(txt, fromPicker) {
   inp.removeAttribute('aria-invalid'); st.color = pc.cc ? '' : (pc.a < 1 ? txt : pc.hex);
   if (!fromPicker) inp.value = txt; if (!pc.cc) $('#colPick').value = pc.hex.toLowerCase();
   document.documentElement.style.setProperty('--icon', pc.cc ? '' : pc.hex); if (pc.cc) document.documentElement.style.removeProperty('--icon');
-  document.querySelectorAll('.card').forEach(fillCard);
+  updatePv(); document.querySelectorAll('.card').forEach(fillCard);
 }
 $('#colTxt').addEventListener('input', e => applyGlobalColor(e.target.value, false));
 $('#colPick').addEventListener('input', e => { $('#colTxt').value = e.target.value.toUpperCase(); applyGlobalColor(e.target.value, true); });
@@ -304,38 +304,4 @@ $('#dBg').addEventListener('change', e => { cur.bg = e.target.value; refresh(); 
 function setBg(v) { const pc = parseColor(v); if (!pc || pc.cc) { $('#dBgTxt').setAttribute('aria-invalid', 'true'); return; } $('#dBgTxt').removeAttribute('aria-invalid'); cur.bgColor = pc.hex; $('#dBgPick').value = pc.hex.toLowerCase(); refresh(); }
 $('#dBgTxt').addEventListener('input', e => setBg(e.target.value));
 $('#dBgPick').addEventListener('input', e => { $('#dBgTxt').value = e.target.value.toUpperCase(); setBg(e.target.value); });
-$('#dPad').addEventListener('input', e => { cur.pad = +e.target.value / 100; refresh(); });
-
-$('#aSvg').onclick = () => { saveBlob(new Blob([cur.svg], { type: 'image/svg+xml' }), fname(cur.it)); toast(fname(cur.it) + ' downloaded'); };
-$('#aCopy').onclick = () => copyText(cur.svg, 'SVG code');
-$('#aUri').onclick = () => copyText('data:image/svg+xml,' + encodeURIComponent(cur.svg), 'Data URI');
-$('#aJsx').onclick = () => copyText(cur.svg.replace(/\sxmlns="[^"]*"/, '').replace(/\s([a-z]+(?:-[a-z]+)+)=/g, (m, n) => ' ' + n.replace(/-([a-z])/g, (_, c) => c.toUpperCase()) + '=').replace(/<svg /, '<svg {...props} '), 'JSX');
-$('#aPng').onclick = async () => {
-  try {
-    const svg = cur.svg.split('currentColor').join('#000000'); const m = svg.match(/width="([\d.]+)" height="([\d.]+)"/);
-    const w = Math.round(+m[1]), h = Math.round(+m[2]); const img = new Image(); const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
-    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
-    c.toBlob(b => { saveBlob(b, fname(cur.it).replace(/\.svg$/, '.png')); toast('PNG downloaded'); }, 'image/png');
-  } catch (e) { toast('PNG export failed in this browser'); }
-};
-
-/* ---------- theme + floating bubbles ---------- */
-const root = document.documentElement;
-function setTheme(v) { root.dataset.theme = v; try { localStorage.setItem('hub-theme', v); } catch (e) {} const b = $('#theme'); if (b) { b.setAttribute('aria-label', 'Switch to ' + (v === 'dark' ? 'light' : 'dark') + ' theme'); b.dataset.mode = v; } }
-$('#theme').addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
-setTheme(root.dataset.theme || 'dark');
-(function bubbles() {
-  const host = $('#bubbles'); if (!host || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const n = innerWidth < 760 ? 8 : 16;
-  for (let i = 0; i < n; i++) {
-    const b = document.createElement('span'); const s = 14 + Math.random() * 54;
-    b.style.cssText = `--s:${s.toFixed(0)}px;--l:${(Math.random() * 100).toFixed(1)}%;--d:${(16 + Math.random() * 22).toFixed(1)}s;--dl:${(-Math.random() * 30).toFixed(1)}s;--x:${(Math.random() * 80 - 40).toFixed(0)}px`;
-    host.appendChild(b);
-  }
-})();
-
-/* ---------- boot ---------- */
-readHash(); syncControls(); runSearch();
-window.addEventListener('hashchange', () => { const before = JSON.stringify(st); const keep = { color: st.color, sw: st.sw, size: st.size }; readHash(); if (JSON.stringify(st) !== before) { syncControls(); runSearch(); } });
-})();
+$('#dPad').addEventListener('input', e => { cur.pad = +
