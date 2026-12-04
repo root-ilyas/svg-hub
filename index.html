@@ -52,10 +52,14 @@
 </div></div>
 
 <main class="wrap">
-  <div class="meta"><span id="count" aria-live="polite"></span><span class="grow"></span><button id="selAll" class="link" type="button" hidden>Select all shown</button>
+  <div class="meta"><span id="count" aria-live="polite"></span><span class="grow"></span><button id="favBtn" class="chip" type="button" aria-pressed="false" title="Show only the icons you liked">♡ Favorites (0)</button>
+  <button id="favZip" class="link" type="button" hidden>Download favorites ZIP</button>
+  <button id="favClear" class="link" type="button" hidden>Clear favorites</button>
+  <label class="perpage">Per page <select id="per" aria-label="Icons per page"></select></label>
+  <button id="selAll" class="link" type="button" hidden>Select this page</button>
   <button id="selMode" class="chip" type="button" aria-pressed="false" title="Pick several icons and download them together as a ZIP">Select multiple</button></div>
   <div class="grid" id="grid"></div>
-  <div id="sentinel" class="sentinel"></div>
+  <nav id="pager" class="pager" aria-label="Pagination"></nav>
   <p class="empty" id="empty" hidden>No icons match. Try a simpler word, or set Icon set / Style / Category back to "All".</p>
 </main>
 
@@ -97,6 +101,7 @@
       </div>
       <label class="field" id="dPadWrap"><span>Padding around icon <output id="dPadv"></output></span><input id="dPad" type="range" min="10" max="40" step="1" value="25"></label>
       <div class="acts">
+        <button class="btn ghost fav" id="aFav" type="button" aria-pressed="false">♡ Add to favorites</button>
         <button class="btn" id="aSvg" type="button">Download SVG</button>
         <button class="btn ghost" id="aPng" type="button">Download PNG</button>
         <button class="btn ghost" id="aCopy" type="button">Copy SVG code</button>
@@ -107,6 +112,8 @@
     </div>
   </div>
 </dialog>
+
+<button id="toTop" class="totop glass" type="button" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/></svg></button>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

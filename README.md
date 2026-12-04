@@ -5,6 +5,12 @@ Pick any colour (hex, rgb(), hsl(), colour names), add a background shape, then 
 
 No server, no build step, no dependencies. It is plain HTML + JS + data files.
 
+## Using the site
+
+- **Pages**: results are shown 80 per page (choose 40 / 80 / 120 / 200 with *Per page*). The page number is kept in the URL, so a link like `#q=heart&p=2` opens that exact page.
+- **Favorites**: tap the heart on any icon (or *Add to favorites* in the detail window). *Favorites* in the toolbar shows only your liked icons, where you can unlike, download them all as a ZIP, or clear the list. Favorites are saved in your browser (localStorage) on your device only.
+- **Filter bar**: it fades away while you scroll down and comes back when you scroll up (desktop). A round button appears to jump back to the top.
+
 ## Put it online with GitHub Pages (free)
 
 1. Create a new repository on GitHub (for example `svg-hub`). Set it to **Public**.
@@ -35,4 +41,4 @@ The icons are made by other open-source projects and each keeps its own licence 
 Brand and company logos were left out on purpose (they are trademarks). A few brand-like names may still slip through; remove any you spot by adding its word to the `BRAND` list in `tools/build-data.cjs` and rebuilding.
 The 79 "Hub Originals" icons are original work made for this project.
 
-To rename the site, edit the `<title>` and the `<h1>` text in `index.html`. The look (glass, bubbles, metallic buttons, dark and light themes) lives in `assets/style.css`.
+To rename the site, edit the `<title>` and the `<h1>` text in `index.html`. The look (glass, bubbles, metallic buttons, dark and light themes) lives in `style.css`.

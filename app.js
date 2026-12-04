@@ -2,7 +2,9 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const IDX = HUB.index;
-const PAGE = innerWidth < 760 ? 60 : 96;
+const PER_OPTS = [40, 80, 120, 200];
+let PER = 80;
+try { const v = +localStorage.getItem('hub-per'); if (PER_OPTS.includes(v)) PER = v; } catch (e) {}
 const PRESETS = ['#FFFFFF','#0F172A','#F5C451','#38BDF8','#818CF8','#34D399','#FB7185','#F97316','#94A3B8','#2563EB'];
 const SYN = {
   wedding:['ring','heart','couple','bride','gift','cake','rose'], marriage:['heart','ring','couple','users'],
@@ -18,10 +20,15 @@ const ITEMS = [];
 IDX.packs.forEach((p, pi) => {
   for (let j = 0; j < p.count; j++) {
     const slug = p.n[j], st = IDX.styles[p.s[j]], cat = IDX.cats[p.c[j]];
-    ITEMS.push({ pi, j, slug, st, cat, hay: (slug.replace(/-/g, ' ') + ' ' + st + ' ' + cat + ' ' + p.name + ' ' + (p.a ? p.a[j] : '')).toLowerCase() });
+    ITEMS.push({ pi, j, slug, st, cat, sk: p.id + '/' + slug + '-' + st, hay: (slug.replace(/-/g, ' ') + ' ' + st + ' ' + cat + ' ' + p.name + ' ' + (p.a ? p.a[j] : '')).toLowerCase() });
   }
 });
 const TOTAL = ITEMS.length;
+const BYKEY = new Map(ITEMS.map(it => [it.sk, it]));
+const favs = new Set();
+try { (JSON.parse(localStorage.getItem('hub-favs') || '[]')).forEach(k => favs.add(k)); } catch (e) {}
+const saveFavs = () => { try { localStorage.setItem('hub-favs', JSON.stringify([...favs])); } catch (e) {} };
+const favCount = () => { let n = 0; favs.forEach(k => { if (BYKEY.has(k)) n++; }); return n; };
 const loading = {};
 function loadPack(pi) {
   const id = IDX.packs[pi].id;
@@ -89,7 +96,7 @@ function buildSvg(it, o) {
 }
 
 /* ---------- state ---------- */
-const st = { q: '', set: 'all', style: 'all', cat: 'all', color: '', sw: 0, size: 64 };
+const st = { q: '', set: 'all', style: 'all', cat: 'all', fav: false, page: 1, color: '', sw: 0, size: 64 };
 let results = [], shown = 0;
 const selected = new Map(); // key -> item
 const key = it => it.pi + ':' + it.j;
@@ -105,20 +112,25 @@ stylesBox.innerHTML = ['all'].concat(IDX.styles).map(s => `<button class="chip" 
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   st.q = p.get('q') || ''; st.set = p.get('set') || 'all'; st.style = p.get('style') || 'all'; st.cat = p.get('cat') || 'all';
+  st.fav = p.get('fav') === '1'; st.page = Math.max(1, parseInt(p.get('p'), 10) || 1);
   if (st.set !== 'all' && !IDX.packs[+st.set]) st.set = 'all';
 }
 function writeHash() {
   const p = new URLSearchParams();
   if (st.q) p.set('q', st.q); if (st.set !== 'all') p.set('set', st.set); if (st.style !== 'all') p.set('style', st.style); if (st.cat !== 'all') p.set('cat', st.cat);
+  if (st.fav) p.set('fav', '1'); if (st.page > 1) p.set('p', st.page);
   history.replaceState(null, '', location.pathname + location.search + (p.toString() ? '#' + p : ''));
 }
 function syncControls() {
   $('#q').value = st.q; setSel.value = st.set; catSel.value = st.cat;
   stylesBox.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.style)));
+  updateFavUI();
 }
 
 /* ---------- search ---------- */
-function runSearch() {
+let countBase = '';
+function runSearch(keepPage) {
+  if (!keepPage) st.page = 1;
   const toks = st.q.toLowerCase().split(/\s+/).filter(Boolean);
   const out = [];
   for (let i = 0; i < ITEMS.length; i++) {
@@ -126,6 +138,7 @@ function runSearch() {
     if (st.set !== 'all' && it.pi !== +st.set) continue;
     if (st.style !== 'all' && it.st !== st.style) continue;
     if (st.cat !== 'all' && it.cat !== st.cat) continue;
+    if (st.fav && !favs.has(it.sk)) continue;
     let score = 0;
     if (toks.length) {
       let ok = true; const nm = it.slug.replace(/-/g, ' ');
@@ -137,6 +150,7 @@ function runSearch() {
     out.push([score, i, it]);
   }
   if (toks.length) out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  else if (st.fav) { const order = new Map([...favs].map((k, i) => [k, i])); out.sort((a, b) => order.get(b[2].sk) - order.get(a[2].sk)); }
   let note = '';
   if (!out.length && toks.length === 1 && SYN[toks[0]]) {
     const alts = SYN[toks[0]]; note = 'Showing related icons for "' + toks[0] + '": ' + alts.join(', ');
@@ -145,6 +159,7 @@ function runSearch() {
       if (st.set !== 'all' && it.pi !== +st.set) continue;
       if (st.style !== 'all' && it.st !== st.style) continue;
       if (st.cat !== 'all' && it.cat !== st.cat) continue;
+      if (st.fav && !favs.has(it.sk)) continue;
       const nm = ' ' + it.slug.replace(/-/g, ' ') + ' '; let k = -1;
       for (let a = 0; a < alts.length; a++) if (nm.includes(' ' + alts[a] + ' ')) { k = a; break; }
       if (k >= 0) out.push([k, i, it]);
@@ -152,10 +167,12 @@ function runSearch() {
     out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   }
   results = out.map(x => x[2]);
-  shown = 0; $('#grid').innerHTML = '';
-  $('#count').textContent = note ? results.length.toLocaleString() + ' icons. ' + note : (toks.length || st.set !== 'all' || st.style !== 'all' || st.cat !== 'all') ? results.length.toLocaleString() + ' of ' + TOTAL.toLocaleString() + ' icons' : TOTAL.toLocaleString() + ' icons';
+  const ctxt = st.fav ? results.length.toLocaleString() + (results.length === 1 ? ' favorite' : ' favorites') + (note ? '. ' + note : '') : null;
+  $('#grid').innerHTML = '';
+  countBase = ctxt || (note ? results.length.toLocaleString() + ' icons. ' + note : (toks.length || st.set !== 'all' || st.style !== 'all' || st.cat !== 'all') ? results.length.toLocaleString() + ' of ' + TOTAL.toLocaleString() + ' icons' : TOTAL.toLocaleString() + ' icons');
+  $('#empty').textContent = st.fav ? 'No favorites here yet. Tap the heart on any icon to save it.' : 'No icons match. Try a simpler word, or set Icon set / Style / Category back to "All".';
   $('#empty').hidden = results.length > 0;
-  writeHash(); more();
+  renderPage();
 }
 
 /* ---------- grid ---------- */
@@ -165,34 +182,59 @@ function fillCard(card) {
   const it = results[+card.dataset.r]; const svg = buildSvg(it, previewOpts());
   if (svg) { const pv = card.querySelector('.pv'); pv.innerHTML = svg; pv.classList.remove('ph'); }
 }
-function more() {
-  const end = Math.min(shown + PAGE, results.length); const grid = $('#grid'); const frag = document.createDocumentFragment();
-  for (let r = shown; r < end; r++) {
-    const it = results[r]; const card = document.createElement('div');
+const pageCount = () => Math.max(1, Math.ceil(results.length / PER));
+function renderPage() {
+  const grid = $('#grid'); grid.innerHTML = ''; pending.clear();
+  st.page = Math.min(Math.max(1, st.page), pageCount());
+  const start = (st.page - 1) * PER, end = Math.min(start + PER, results.length); const frag = document.createDocumentFragment();
+  for (let r = start; r < end; r++) {
+    const it = results[r]; const card = document.createElement('div'); const liked = favs.has(it.sk);
     card.className = 'card'; card.tabIndex = 0; card.dataset.r = r;
     card.dataset.sel = selected.has(key(it));
-    card.innerHTML = `<div class="qa"><button class="qb qa-cp" type="button" title="Copy SVG code" aria-label="Copy ${it.slug} SVG code">${ICON_COPY}</button><button class="qb qa-dl" type="button" title="Download SVG" aria-label="Download ${it.slug} as SVG">${ICON_DL}</button></div><span class="chk" aria-hidden="true"></span><div class="pv ph"></div><div class="nm"></div><div class="sub"></div>`;
+    card.innerHTML = `<div class="qa"><button class="qb qa-fav" type="button" aria-pressed="${liked}" title="${liked ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${liked ? 'Remove' : 'Add'} ${it.slug} ${liked ? 'from' : 'to'} favorites">${ICON_HEART}</button><button class="qb qa-cp" type="button" title="Copy SVG code" aria-label="Copy ${it.slug} SVG code">${ICON_COPY}</button><button class="qb qa-dl" type="button" title="Download SVG" aria-label="Download ${it.slug} as SVG">${ICON_DL}</button></div><span class="chk" aria-hidden="true"></span><div class="pv ph"></div><div class="nm"></div><div class="sub"></div>`;
     card.querySelector('.nm').textContent = it.slug;
     card.querySelector('.sub').textContent = IDX.packs[it.pi].name.split(' ')[0] + ' · ' + STYLE_LABEL[it.st];
     frag.appendChild(card);
     if (HUB.data[IDX.packs[it.pi].id]) fillCard(card);
     else { if (!pending.has(it.pi)) pending.set(it.pi, new Set()); pending.get(it.pi).add(card); }
   }
-  grid.appendChild(frag); shown = end; prefetch();
+  grid.appendChild(frag);
+  $('#count').textContent = countBase + (results.length > PER ? ' · showing ' + (start + 1).toLocaleString() + '–' + end.toLocaleString() : '');
+  renderPager(); writeHash(); prefetch(end);
   for (const [pi, cards] of [...pending]) {
     if (HUB.data[IDX.packs[pi].id]) { cards.forEach(c => c.isConnected && fillCard(c)); pending.delete(pi); continue; }
     loadPack(pi).then(() => { const cs = pending.get(pi); if (cs) { cs.forEach(c => c.isConnected && fillCard(c)); pending.delete(pi); } }).catch(() => toast('Could not load an icon set. Check your connection.'));
   }
 }
 const idle = fn => ('requestIdleCallback' in window) ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 250);
-function prefetch() { /* quietly load the icon sets the next few pages will need, so scrolling never waits */
-  const need = new Set(), lim = Math.min(results.length, shown + PAGE * 3);
-  for (let r = shown; r < lim; r++) need.add(results[r].pi);
+function prefetch(from) { /* quietly load the icon sets the next page needs, so paging never waits */
+  const need = new Set(), lim = Math.min(results.length, from + PER);
+  for (let r = from; r < lim; r++) need.add(results[r].pi);
   need.forEach(pi => { if (!HUB.data[IDX.packs[pi].id]) idle(() => loadPack(pi).catch(() => {})); });
 }
-new IntersectionObserver(es => { if (es[0].isIntersecting && shown < results.length) more(); }, { rootMargin: '600px' }).observe($('#sentinel'));
+function renderPager() {
+  const n = pageCount(), el = $('#pager'), cur = st.page;
+  if (n <= 1) { el.innerHTML = ''; return; }
+  const want = new Set([1, n, cur - 1, cur, cur + 1]);
+  if (cur <= 3) [2, 3, 4].forEach(x => want.add(x));
+  if (cur >= n - 2) [n - 1, n - 2, n - 3].forEach(x => want.add(x));
+  const list = [...want].filter(x => x >= 1 && x <= n).sort((a, b) => a - b);
+  let h = `<button class="pg" type="button" data-p="${cur - 1}" ${cur === 1 ? 'disabled' : ''} aria-label="Previous page">&lsaquo; Prev</button>`, last = 0;
+  for (const p of list) {
+    if (p - last > 1) h += '<span class="gap" aria-hidden="true">…</span>';
+    h += `<button class="pg" type="button" data-p="${p}" ${p === cur ? 'aria-current="page"' : ''} aria-label="Page ${p}">${p}</button>`; last = p;
+  }
+  h += `<button class="pg" type="button" data-p="${cur + 1}" ${cur === n ? 'disabled' : ''} aria-label="Next page">Next &rsaquo;</button>`;
+  el.innerHTML = h + `<span class="pginfo">Page ${cur} of ${n}</span>`;
+}
+function goPage(p) {
+  p = Math.min(Math.max(1, p), pageCount()); if (p === st.page) return;
+  st.page = p; renderPage(); $('.meta').scrollIntoView({ block: 'start' });
+}
+$('#pager').addEventListener('click', e => { const b = e.target.closest('.pg'); if (b && !b.disabled) goPage(+b.dataset.p); });
 
 const ICON_COPY = '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
+const ICON_HEART = '<svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
 const ICON_DL = '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/></svg>';
 let selectMode = false;
 const quickSvg = it => buildSvg(it, { color: st.color, sw: st.sw || 0, size: st.size });
@@ -200,6 +242,7 @@ const quickSvg = it => buildSvg(it, { color: st.color, sw: st.sw || 0, size: st.
 $('#grid').addEventListener('click', e => {
   const card = e.target.closest('.card'); if (!card) return;
   const it = results[+card.dataset.r];
+  if (e.target.closest('.qa-fav')) { toggleFav(it); return; }
   if (e.target.closest('.qa-dl')) { const svg = quickSvg(it); if (svg) { saveBlob(new Blob([svg], { type: 'image/svg+xml' }), fname(it)); toast(fname(it) + ' downloaded'); } return; }
   if (e.target.closest('.qa-cp')) { const svg = quickSvg(it); if (svg) copyText(svg, 'SVG code'); return; }
   if (selectMode) { toggleSel(it, !selected.has(key(it)), card); return; }
@@ -217,7 +260,7 @@ function toggleSel(it, on, card) {
   updateTray();
 }
 function updateTray() {
-  $('#tray').hidden = !selectMode; $('#trayN').textContent = selected.size + ' selected'; $('#trayZip').disabled = selected.size === 0;
+  document.body.classList.toggle('has-tray', selectMode); $('#tray').hidden = !selectMode; $('#trayN').textContent = selected.size + ' selected'; $('#trayZip').disabled = selected.size === 0;
 }
 function paintCards(on) { document.querySelectorAll('.card').forEach(c => { c.dataset.sel = on ? selected.has(key(results[+c.dataset.r])) : false; }); }
 function setSelectMode(on) {
@@ -230,21 +273,72 @@ function setSelectMode(on) {
 $('#selMode').onclick = () => setSelectMode(!selectMode);
 $('#trayDone').onclick = () => setSelectMode(false);
 $('#selAll').onclick = () => {
-  const lim = Math.min(results.length, 500);
-  for (let i = 0; i < lim; i++) selected.set(key(results[i]), results[i]);
-  paintCards(true); updateTray(); toast(results.length > 500 ? 'Selected the first 500 results' : 'Selected ' + lim + ' icons');
+  const start = (st.page - 1) * PER, end = Math.min(start + PER, results.length);
+  for (let i = start; i < end; i++) selected.set(key(results[i]), results[i]);
+  paintCards(true); updateTray(); toast('Selected ' + (end - start) + ' icons on this page');
 };
 $('#trayClear').onclick = () => { selected.clear(); paintCards(false); updateTray(); };
-$('#trayZip').onclick = async () => {
-  const items = [...selected.values()]; if (!items.length) return;
-  const btn = $('#trayZip'); btn.disabled = true; btn.textContent = 'Preparing…';
+async function zipItems(items, zipName, folder, btn, idleLabel) {
+  if (!items.length) return;
+  const old = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';
   try {
     await Promise.all([...new Set(items.map(i => i.pi))].map(loadPack));
-    const files = items.map(it => ({ name: 'svg-hub/' + IDX.packs[it.pi].id + '/' + fname(it), text: quickSvg(it) }));
-    saveBlob(makeZip(files), 'svg-hub-icons.zip'); toast('Downloaded ' + files.length + ' icons');
+    const files = items.map(it => ({ name: folder + '/' + IDX.packs[it.pi].id + '/' + fname(it), text: quickSvg(it) }));
+    saveBlob(makeZip(files), zipName); toast('Downloaded ' + files.length + ' icons');
   } catch (e) { toast('Something went wrong, please try again.'); }
-  btn.disabled = selected.size === 0; btn.textContent = 'Download ZIP';
+  btn.disabled = false; btn.textContent = idleLabel || old;
+  if (btn.id === 'trayZip') btn.disabled = selected.size === 0;
+}
+$('#trayZip').onclick = () => zipItems([...selected.values()], 'svg-hub-icons.zip', 'svg-hub', $('#trayZip'), 'Download ZIP');
+
+/* ---------- favorites ---------- */
+function updateFavUI() {
+  const n = favCount(), b = $('#favBtn');
+  b.setAttribute('aria-pressed', String(st.fav)); b.textContent = (st.fav ? '♥ ' : '♡ ') + 'Favorites (' + n + ')';
+  $('#favZip').hidden = !st.fav || n === 0; $('#favClear').hidden = !st.fav || n === 0;
+}
+function toggleFav(it) {
+  const on = !favs.has(it.sk);
+  if (on) favs.add(it.sk); else favs.delete(it.sk);
+  saveFavs(); updateFavUI();
+  if (st.fav && !on) { runSearch(true); toast('Removed from favorites'); return; }
+  document.querySelectorAll('.card').forEach(c => {
+    if (results[+c.dataset.r] !== it) return;
+    const q = c.querySelector('.qa-fav'); q.setAttribute('aria-pressed', String(on)); q.title = on ? 'Remove from favorites' : 'Add to favorites';
+  });
+  syncDlgFav(); toast(on ? 'Added to favorites' : 'Removed from favorites');
+}
+$('#favBtn').onclick = () => { st.fav = !st.fav; syncControls(); runSearch(); };
+$('#favZip').onclick = () => zipItems([...favs].map(k => BYKEY.get(k)).filter(Boolean), 'svg-hub-favorites.zip', 'svg-hub-favorites', $('#favZip'));
+$('#favClear').onclick = () => {
+  const n = favCount(); if (!n || !confirm('Remove all ' + n + ' favorites? This cannot be undone.')) return;
+  favs.clear(); saveFavs(); syncControls(); runSearch(); toast('Favorites cleared');
 };
+$('#per').innerHTML = PER_OPTS.map(n => `<option value="${n}"${n === PER ? ' selected' : ''}>${n}</option>`).join('');
+$('#per').onchange = e => {
+  const first = (st.page - 1) * PER; PER = +e.target.value;
+  try { localStorage.setItem('hub-per', PER); } catch (er) {}
+  st.page = Math.floor(first / PER) + 1; renderPage();
+};
+
+/* ---------- auto-hide filter bar + back to top ---------- */
+(function scrollUi() {
+  const wrap = $('.bar-wrap'), top = $('#toTop'); let last = scrollY, tick = false;
+  const SHOW_ABOVE = 180;
+  function update() {
+    tick = false; const y = Math.max(0, scrollY), dy = y - last;
+    if (y <= SHOW_ABOVE) wrap.classList.remove('away');
+    else if (Math.abs(dy) >= 6) {
+      if (dy > 0 && !wrap.contains(document.activeElement)) wrap.classList.add('away');
+      else if (dy < 0) wrap.classList.remove('away');
+    }
+    if (Math.abs(dy) >= 6) last = y;
+    top.classList.toggle('on', y > 700);
+  }
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(update); } }, { passive: true });
+  wrap.addEventListener('focusin', () => wrap.classList.remove('away'));
+  top.onclick = () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+})();
 
 /* ---------- controls ---------- */
 let t0; const debounced = fn => { clearTimeout(t0); t0 = setTimeout(fn, 140); };
@@ -293,12 +387,17 @@ async function openDlg(it) {
   const p = IDX.packs[it.pi];
   $('#dMeta').textContent = STYLE_LABEL[it.st] + ' · ' + it.cat + ' · ' + p.name + ' (' + p.lic + ')';
   $('#dColTxt').value = o.color; $('#dSize').value = o.size; $('#dBg').value = 'none'; $('#dBgTxt').value = '#1E293B'; $('#dPad').value = 25;
-  setStageBg('light'); dlg.showModal();
+  setStageBg('light'); syncDlgFav(); dlg.showModal();
   try { await loadPack(it.pi); } catch (e) { toast('Could not load this icon set'); return; }
   const r = rec(it); const stroked = r.k === 's' && Number(r.sw) > 0;
   $('#dSwWrap').hidden = !stroked; o.sw = stroked ? (o.sw || Number(r.sw)) : 0; $('#dSw').value = o.sw || r.sw;
   refresh(true);
 }
+function syncDlgFav() {
+  if (!cur) return; const on = favs.has(cur.it.sk), b = $('#aFav');
+  b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '♥ Favorited' : '♡ Add to favorites';
+}
+$('#aFav').onclick = () => cur && toggleFav(cur.it);
 function refresh(fromOpen) {
   if (!cur) return; const o = cur;
   const svg = buildSvg(o.it, { color: o.color, size: o.size, sw: o.sw, bg: o.bg, bgColor: o.bgColor, pad: o.pad });
@@ -371,6 +470,6 @@ setTheme(root.dataset.theme || 'dark');
 })();
 
 /* ---------- boot ---------- */
-readHash(); syncControls(); runSearch();
-window.addEventListener('hashchange', () => { const before = JSON.stringify(st); const keep = { color: st.color, sw: st.sw, size: st.size }; readHash(); if (JSON.stringify(st) !== before) { syncControls(); runSearch(); } });
+readHash(); syncControls(); runSearch(true);
+window.addEventListener('hashchange', () => { const before = JSON.stringify(st); const keep = { color: st.color, sw: st.sw, size: st.size }; readHash(); if (JSON.stringify(st) !== before) { syncControls(); runSearch(true); } });
 })();
